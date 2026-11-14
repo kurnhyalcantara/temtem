@@ -142,7 +142,7 @@ Manual constructor wiring — no DI framework, no codegen, no reflection.
   package `probopass.{service}.v1`, verb-first RPCs (`CreateExample`), one
   dedicated response message per RPC.
 - Migrations: `NNNNNN_description.{up,down}.sql`.
-- Env vars: `TEMTEM_` prefix, `__` separates nesting (`TEMTEM_POSTGRES__HOST`).
+- Config: yaml only (`config.yaml`, see `config.yaml.example`); the app does not read env vars. Mount the file at runtime in containers; never bake it into the image.
 
 ## Adding or changing a capability (recipe)
 

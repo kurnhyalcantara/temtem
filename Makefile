@@ -1,20 +1,8 @@
-# Load local env vars (gitignored; see .env.example) so TEMTEM_* vars set
-# there reach both `go run` and the migrate DSN below — the single source
-# of truth is the environment, not a yaml file.
--include .env
-export
-
 MODULE        := github.com/kurnhyalcantara/temtem
 BINARY        := temtem
 IMAGE_TAG     ?= latest
 COMPOSE_FILE  := deployments/docker-compose.yml
 COMPOSE       := docker compose --project-directory . -f $(COMPOSE_FILE)
-MIGRATIONS    := migrations
-
-# Derived from the same TEMTEM_POSTGRES__* vars the app reads, so migrations
-# and the server never drift apart. Override with `make migrate-up POSTGRES_DSN=...`
-# or set TEMTEM_MIGRATE_DATABASE_URL (.env) when the password has reserved URL chars.
-POSTGRES_DSN ?= $(if $(TEMTEM_MIGRATE_DATABASE_URL),$(TEMTEM_MIGRATE_DATABASE_URL),postgres://$(if $(TEMTEM_POSTGRES__USER),$(TEMTEM_POSTGRES__USER),temtem):$(if $(TEMTEM_POSTGRES__PASSWORD),$(TEMTEM_POSTGRES__PASSWORD),temtem)@$(if $(TEMTEM_POSTGRES__HOST),$(TEMTEM_POSTGRES__HOST),localhost):$(if $(TEMTEM_POSTGRES__PORT),$(TEMTEM_POSTGRES__PORT),5432)/$(if $(TEMTEM_POSTGRES__DATABASE),$(TEMTEM_POSTGRES__DATABASE),temtem)?sslmode=$(if $(TEMTEM_POSTGRES__SSL_MODE),$(TEMTEM_POSTGRES__SSL_MODE),disable))
 
 VERSION       ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT        ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
@@ -51,15 +39,18 @@ proto-update:
 	go get github.com/kurnhyalcantara/probopass@latest
 	go mod tidy
 
-migrate-up:
-	migrate -path $(MIGRATIONS) -database "$(POSTGRES_DSN)" up
+MIGRATE := go run ./cmd/server migrate --config config.yaml
 
+migrate-up:
+	$(MIGRATE) up
+
+# Rolls back one migration; for more use: go run ./cmd/server migrate down N
 migrate-down:
-	migrate -path $(MIGRATIONS) -database "$(POSTGRES_DSN)" down 1
+	$(MIGRATE) down 1
 
 # Usage: make migrate-create NAME=create_foo
 migrate-create:
-	migrate create -ext sql -dir $(MIGRATIONS) -seq $(NAME)
+	go run ./cmd/server migrate create $(NAME)
 
 docker-build:
 	docker build -f deployments/Dockerfile \
@@ -73,11 +64,10 @@ compose-down:
 	$(COMPOSE) --profile app down
 
 compose-migrate:
-	$(COMPOSE) --profile tools run --rm migrate
+	$(COMPOSE) --profile app run --rm app migrate --config /etc/temtem/config.yaml up
 
 tidy:
 	go mod tidy
 
 tools:
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
-	go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest

@@ -1,0 +1,9 @@
+# Keep secrets and local state out of the build context (and therefore out of
+# image layers). The real config is mounted at runtime, never COPY'd.
+.git
+config.yaml
+bin
+dist
+coverage.*
+.idea
+.vscode

@@ -12,7 +12,7 @@ version: 1
 exclude:
   - .git
   - bin
-  - .env
+  - config.yaml
   - .claude
   - CLAUDE.md
   - scaffold.yaml

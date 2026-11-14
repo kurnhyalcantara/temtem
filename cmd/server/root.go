@@ -5,6 +5,8 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+
+	"github.com/kurnhyalcantara/temtem/config"
 )
 
 // Build metadata, injected via -ldflags at build time (see the Makefile). They
@@ -19,8 +21,7 @@ var (
 // subcommands that load configuration.
 var configPath string
 
-// Execute runs the CLI and converts a command error into a non-zero exit.
-func Execute() {
+func execute() {
 	if err := newRootCmd().Execute(); err != nil {
 		slog.Error("command failed", slog.String("error", err.Error()))
 		os.Exit(1)
@@ -38,9 +39,9 @@ func newRootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.PersistentFlags().StringVar(&configPath, "config", "",
-		"optional path to a yaml config file to layer under env vars (defaults + env are the source of truth)")
+	root.PersistentFlags().StringVar(&configPath, "config", config.DefaultPath,
+		"path to the yaml config file (overrides built-in defaults; see config.yaml.example)")
 
-	root.AddCommand(newServeCmd(), newVersionCmd())
+	root.AddCommand(newServeCmd(), newVersionCmd(), newMigrateCmd())
 	return root
 }

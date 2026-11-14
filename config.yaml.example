@@ -1,0 +1,45 @@
+# Copy to config.yaml (gitignored + dockerignored) and fill in real values:
+#   cp config.yaml.example config.yaml
+#
+# Only keys that differ from the built-in defaults (config/config.go) need to be
+# set. Environment variables are NOT read. In containers, mount this file at
+# runtime (Docker bind mount / Kubernetes Secret) — never COPY it into the image.
+
+app:
+  name: temtem
+  env: development        # development | staging | production
+
+server:
+  grpc_port: 9090
+  http_port: 8080
+  metrics_port: 9100
+  shutdown_timeout: 15s
+
+# No password default — must be set explicitly. `temtem migrate` reads this
+# section too, so there is no separate .env.
+postgres:
+  host: localhost
+  port: 5432
+  user: temtem
+  password: temtem
+  database: temtem
+  ssl_mode: disable
+  max_conns: 10
+  min_conns: 2
+  max_conn_lifetime: 1h
+
+redis:
+  addr: localhost:6379
+  db: 0
+  cache_ttl: 5m
+
+log:
+  level: debug            # debug | info | warn | error
+  format: text            # json | text
+
+# scaffold:telemetry:start
+telemetry:
+  enabled: false
+  otlp_endpoint: localhost:4317
+  sample_ratio: 1.0
+# scaffold:telemetry:end

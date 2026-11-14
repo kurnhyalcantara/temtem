@@ -60,8 +60,8 @@ jobs:
           go-version-file: go.mod
       - name: apply migrations
         run: |
-          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
-          migrate -path migrations -database "postgres://temtem:temtem@localhost:5432/temtem?sslmode=disable" up
+          printf 'postgres:\n  password: temtem\n' > config.yaml
+          go run ./cmd/server migrate up
       - run: go test -race -tags=integration ./test/integration/...
 
   build:

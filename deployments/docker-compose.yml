@@ -5,30 +5,16 @@ name: temtem
 # `koer-postgres` / `koer-redis`. Public traffic enters via Kong on :8000
 # (route /api/example -> http://temtem:8080); see infernape/kong/kong.yaml.
 #
-# Secrets are supplied at runtime via the environment (or a gitignored
-# deployments/.env), never hardcoded here. Required vars:
-#   TEMTEM_POSTGRES__PASSWORD  (infernape POSTGRES_PASSWORD)
+# The app reads a gitignored config.yaml (copy config.yaml.example, point
+# postgres.host/redis.addr at koer-postgres/koer-redis) that is bind-mounted
+# read-only at runtime — never baked into the image. Migrations are embedded in
+# the same image: `make compose-migrate` runs `app migrate up` with that config.
 
 networks:
   koer-network:
     external: true
 
 services:
-  migrate:
-    image: migrate/migrate:v4.18.1
-    profiles: ["tools"]
-    networks:
-      - koer-network
-    volumes:
-      - ../migrations:/migrations:ro
-    command:
-      # The password is embedded in this URL. If TEMTEM_POSTGRES__PASSWORD
-      # contains reserved characters (e.g. '@'), set TEMTEM_MIGRATE_DATABASE_URL
-      # to a fully URL-encoded DSN instead (e.g. '@' -> '%40').
-      - -path=/migrations
-      - -database=${TEMTEM_MIGRATE_DATABASE_URL:-postgres://${TEMTEM_POSTGRES__USER:-admin}:${TEMTEM_POSTGRES__PASSWORD:?set TEMTEM_POSTGRES__PASSWORD or TEMTEM_MIGRATE_DATABASE_URL}@koer-postgres:${TEMTEM_POSTGRES__PORT:-5432}/${TEMTEM_POSTGRES__DATABASE:-temtem}?sslmode=${TEMTEM_POSTGRES__SSL_MODE:-disable}}
-      - up
-
   app:
     profiles: ["app"]
     container_name: temtem
@@ -37,13 +23,11 @@ services:
       dockerfile: deployments/Dockerfile
     networks:
       - koer-network
-    environment:
-      TEMTEM_POSTGRES__HOST: ${TEMTEM_POSTGRES__HOST:-koer-postgres}
-      TEMTEM_POSTGRES__PORT: ${TEMTEM_POSTGRES__PORT:-5432}
-      TEMTEM_POSTGRES__USER: ${TEMTEM_POSTGRES__USER:-admin}
-      TEMTEM_POSTGRES__PASSWORD: ${TEMTEM_POSTGRES__PASSWORD:?set TEMTEM_POSTGRES__PASSWORD}
-      TEMTEM_POSTGRES__DATABASE: ${TEMTEM_POSTGRES__DATABASE:-temtem}
-      TEMTEM_REDIS__ADDR: ${TEMTEM_REDIS__ADDR:-koer-redis:6379}
+    volumes:
+      # Relative to the project directory (the repo root; see the Makefile's
+      # --project-directory). The file must be readable by the container's
+      # nonroot user (uid 65532), e.g. chmod 644 config.yaml.
+      - ./config.yaml:/etc/temtem/config.yaml:ro
     ports:
       - "9090:9090"
       - "8080:8080"

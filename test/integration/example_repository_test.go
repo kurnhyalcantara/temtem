@@ -5,7 +5,8 @@
 //
 //	make docker-up && make migrate-up && make test-integration
 //
-// Connection settings come from the usual TEMTEM_* environment variables.
+// Connection settings come from the repo-root config.yaml when present,
+// otherwise the built-in defaults.
 package integration
 
 import (
@@ -24,15 +25,20 @@ import (
 )
 
 func TestPostgresExampleRepository(t *testing.T) {
-	// Default to the docker-compose credentials so the test runs out of the
-	// box; real environments override via TEMTEM_* variables.
-	if os.Getenv("TEMTEM_POSTGRES__PASSWORD") == "" {
-		t.Setenv("TEMTEM_POSTGRES__PASSWORD", "temtem")
+	// Use the repo-root config.yaml if there is one (tests run from this
+	// package directory), else defaults.
+	path := "../../" + config.DefaultPath
+	if _, err := os.Stat(path); err != nil {
+		path = ""
 	}
-
-	cfg, err := config.Load("")
+	cfg, err := config.Load(path)
 	if err != nil {
 		t.Fatalf("load config: %v", err)
+	}
+	// Default to the docker-compose credentials so the test runs out of the
+	// box when no config file supplies a password.
+	if cfg.Postgres.Password == "" {
+		cfg.Postgres.Password = "temtem"
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

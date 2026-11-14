@@ -8,14 +8,13 @@ A production-grade Go microservice template — the blueprint for all future ser
 
 ## Commands
 
-- `make build` / `make run` — build / run `cmd/server` (a cobra CLI; `make run` invokes the `serve` subcommand). The binary also exposes `temtem version`; `--config` is a persistent flag.
+- `make build` / `make run` — build / run `cmd/server` (a cobra CLI; `make run` invokes the `serve` subcommand). The binary also exposes `temtem version`; `--config` is a persistent flag (default `config.yaml`).
 - `make test` — unit tests; single test: `go test -run TestListPaginates ./internal/usecase/`
 - `make test-integration` — requires Postgres/Redis reachable (see below) + migrations first
 - `make lint` — golangci-lint; **depguard enforces the architecture rules below, so lint failures may be layering violations, not style**
 - `make proto-update` — pull the latest generated stubs from the probopass contract repo (`go get …/probopass@latest && go mod tidy`); edit the `.proto` contracts in that repo, not here
-- `make migrate-up` / `make migrate-create NAME=create_foos` — golang-migrate against local Postgres
-- `scripts/migrate.sh up` — migrations via Docker when the migrate CLI isn't installed
-- Local stack: `deployments/docker-compose.yml` joins the shared external `koer-network` (infernape platform) and talks to its `koer-postgres`/`koer-redis` — it does not start Postgres/Redis itself. `make compose-up` runs temtem against that network; `make compose-migrate` runs migrations the same way.
+- `make migrate-up` / `make migrate-create NAME=create_foos` — `temtem migrate …` (golang-migrate as a library, SQL embedded from `migrations/`) against the Postgres in `config.yaml`; also `up|down N|goto V|force V|version`
+- Local stack: `deployments/docker-compose.yml` joins the shared external `koer-network` (infernape platform) and talks to its `koer-postgres`/`koer-redis` — it does not start Postgres/Redis itself. `make compose-up` runs temtem against that network; `make compose-migrate` runs `migrate up` inside the app image.
 
 ## Architecture (full rules: docs/ARCHITECTURE.md)
 
@@ -30,7 +29,7 @@ Layering rules (depguard-enforced):
 
 Cross-cutting:
 - Errors: return `*apperror.Error` from usecases/repositories; `middleware.AppError` maps to gRPC codes and the gateway error handler maps those to HTTP JSON. Repositories convert driver errors to domain errors (`pgx.ErrNoRows` → `domain.ErrNotFound`).
-- Config: koanf, precedence defaults < env (`TEMTEM_` prefix, `__` = nesting: `TEMTEM_POSTGRES__HOST`). Environment variables are the single source of truth; copy `.env.example` to `.env` (gitignored, auto-loaded by `make`) for local dev. `--config path.yaml` can still layer in a yaml file for local stacking, but it's optional and loads before env, so env always wins.
+- Config: koanf, precedence defaults < yaml file. The app reads only `config.yaml` (default path, override with `--config`; copy `config.yaml.example`; gitignored + dockerignored, mounted at runtime in containers, never COPY'd). It does not read env vars. `temtem migrate` uses the same file (`--config`/`CONFIG=other.yaml` to switch); there is no `.env`.
 
 ## Adding or changing a capability
 
@@ -39,4 +38,4 @@ Follow docs/ARCHITECTURE.md "Adding or changing a capability": add/extend the pr
 ## Conventions
 
 - Packages singular and lowercase; interfaces named for roles (`Repository`, `Usecase`), implementations unexported with `New*` constructors.
-- Tooling notes: this machine has `GOPROXY=direct`; if `go install` of a tool fails on an unreachable vanity import, prefix with `GOPROXY="https://proxy.golang.org,direct"`. The migrate CLI needs `-tags 'postgres'` when installed via `go install`.
+- Tooling notes: this machine has `GOPROXY=direct`; if `go install` of a tool fails on an unreachable vanity import, prefix with `GOPROXY="https://proxy.golang.org,direct"`. Adding a Go dependency may need `GOPROXY="https://proxy.golang.org,direct" go get …` then `go mod vendor` (the repo vendors).

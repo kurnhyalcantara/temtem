@@ -21,4 +21,7 @@ COPY --from=builder /out/server /server
 EXPOSE 9090 8080 9100
 
 ENTRYPOINT ["/server"]
-CMD ["serve", "--config", ""]
+# The config file is mounted at runtime (never baked into the image):
+#   docker: -v ./config.yaml:/etc/temtem/config.yaml:ro
+#   k8s:    Secret volume mounted at /etc/temtem
+CMD ["serve", "--config", "/etc/temtem/config.yaml"]

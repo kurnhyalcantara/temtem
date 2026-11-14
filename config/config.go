@@ -1,24 +1,26 @@
 // Package config loads application configuration with the precedence:
-// defaults < environment variables. Environment variables (TEMTEM_ prefix,
-// "__" separates nesting levels, e.g. TEMTEM_POSTGRES__MAX_CONNS overrides
-// postgres.max_conns) are the source of truth; see .env.example. A yaml file
-// is also supported via --config for local stacking, but is optional and
-// loaded before env so env still wins.
+// defaults < yaml file. The yaml file (config.yaml by default, see
+// config.yaml.example) is the single source of truth and only needs to hold
+// the keys that differ from the defaults. It is gitignored and dockerignored
+// because it carries secrets; in containers it is mounted at runtime, never
+// baked into the image. Environment variables are not read.
 package config
 
 import (
 	"fmt"
-	"strings"
+	"net"
+	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/confmap"
-	"github.com/knadh/koanf/providers/env"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
 )
 
-const envPrefix = "TEMTEM_"
+// DefaultPath is the config file the CLI reads when --config is not given.
+const DefaultPath = "config.yaml"
 
 type Config struct {
 	App      App      `koanf:"app"`
@@ -58,9 +60,17 @@ type Postgres struct {
 	MaxConnLifetime time.Duration `koanf:"max_conn_lifetime"`
 }
 
+// DSN returns the connection URL. User and password are percent-encoded, so
+// reserved characters (e.g. '@') are safe.
 func (p Postgres) DSN() string {
-	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
-		p.User, p.Password, p.Host, p.Port, p.Database, p.SSLMode)
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(p.User, p.Password),
+		Host:     net.JoinHostPort(p.Host, strconv.Itoa(p.Port)),
+		Path:     "/" + p.Database,
+		RawQuery: url.Values{"sslmode": {p.SSLMode}}.Encode(),
+	}
+	return u.String()
 }
 
 type Redis struct {
@@ -115,8 +125,10 @@ func defaults() map[string]any {
 	}
 }
 
-// Load reads configuration from the given yaml path (optional) and the
-// environment, applies defaults, and validates the result.
+// Load reads configuration from the defaults and, when path is non-empty, the
+// yaml file at path (which overrides the defaults), then validates the result.
+// An empty path means "defaults only"; a non-empty path that cannot be read is
+// an error.
 func Load(path string) (*Config, error) {
 	k := koanf.New(".")
 
@@ -128,14 +140,6 @@ func Load(path string) (*Config, error) {
 		if err := k.Load(file.Provider(path), yaml.Parser()); err != nil {
 			return nil, fmt.Errorf("config: load %s: %w", path, err)
 		}
-	}
-
-	envProvider := env.Provider(envPrefix, ".", func(s string) string {
-		key := strings.ToLower(strings.TrimPrefix(s, envPrefix))
-		return strings.ReplaceAll(key, "__", ".")
-	})
-	if err := k.Load(envProvider, nil); err != nil {
-		return nil, fmt.Errorf("config: load env: %w", err)
 	}
 
 	var cfg Config
@@ -151,7 +155,7 @@ func Load(path string) (*Config, error) {
 
 func (c *Config) validate() error {
 	if c.Postgres.Host == "" {
-		return fmt.Errorf("config: postgres.host is required (set TEMTEM_POSTGRES__HOST)")
+		return fmt.Errorf("config: postgres.host is required (set postgres.host in the config file)")
 	}
 	return nil
 }

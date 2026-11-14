@@ -21,13 +21,13 @@ pagination) — exercising every layer of the architecture. Read
 - Proto contracts live in [`github.com/kurnhyalcantara/probopass`](https://github.com/kurnhyalcantara/probopass);
   this service imports the generated Go stubs as a module dependency. `make
   proto-update` pulls the latest.
-- `make tools` installs golangci-lint and migrate
+
 
 ## Quickstart
 
 ```sh
-cp .env.example .env         # fill in real values; see Configuration below
-scripts/migrate.sh up        # or: make migrate-up (needs the migrate CLI)
+cp config.yaml.example config.yaml   # fill in real values; see Configuration below
+make migrate-up                      # embedded migrations, same config.yaml
 make run
 ```
 
@@ -62,17 +62,17 @@ Ops endpoints on :9100: `/metrics`, `/healthz`, `/readyz`.
 | `make test-integration` | integration tests (needs compose services + migrations) |
 | `make lint` | golangci-lint, including depguard architecture rules |
 | `make proto-update` | pull the latest generated stubs from the probopass contract repo |
-| `make migrate-up` / `make migrate-down` | apply / roll back one migration |
-| `make migrate-create NAME=...` | create a new migration pair |
+| `make migrate-up` / `make migrate-down` | apply all / roll back one migration (`temtem migrate down N` for more) |
+| `make migrate-create NAME=...` | create the next empty up/down migration pair |
 | `make docker-build` | build the production image |
 | `make compose-up` / `make compose-down` | start / stop temtem against the shared `koer-network` |
-| `make compose-migrate` | run migrations via the dockerized `migrate` service |
+| `make compose-migrate` | run `migrate up` inside the app image on the compose network |
 
 ## Project structure
 
 ```
 cmd/server/       cobra CLI: serve (config → container → run) + version
-config/           config loader (defaults < TEMTEM_* env; optional --config yaml overlay)
+config/           config loader (defaults < config.yaml)
 internal/
   domain/         pure domain models and invariants
   usecase/        application logic (interface + impl; tests against a fake repo)
@@ -80,7 +80,7 @@ internal/
   validator/      input validation → apperror.CodeInvalidArgument
   handler/        gRPC server impl + REST gateway registration (+ dto, mapper)
 container/        composition root (Build wires everything; Close tears it down)
-migrations/       golang-migrate SQL files
+migrations/       SQL files, embedded into the binary (`embed.go`)
 deployments/      Dockerfile + docker-compose
 test/integration/ integration tests (`-tags=integration`)
 docs/             architecture guidelines
@@ -92,19 +92,48 @@ consumed as a module dependency.
 
 ## Configuration
 
-Environment variables are the single source of truth: precedence is defaults
-(`config/config.go`) < environment. Convention: `TEMTEM_` prefix, `__` for
-nesting — `TEMTEM_POSTGRES__HOST=db` overrides `postgres.host`. Copy
-`.env.example` to `.env` (gitignored, auto-loaded by `make`) for local dev.
-`Makefile`'s `migrate-up`/`migrate-down` read the same `TEMTEM_POSTGRES__*`
-vars so migrations never drift from the app. A yaml file can still be layered
-in via `--config path.yaml` for local stacking, but it's optional and loaded
-before env, so env always wins.
+The app reads a single yaml file: precedence is defaults (`config/config.go`)
+< `config.yaml`. Environment variables are **not** read by the app. The file
+only needs the keys that differ from the defaults; `config.yaml.example` lists
+them all.
+
+- **Local:** `cp config.yaml.example config.yaml` (gitignored and
+  dockerignored — it holds secrets). `temtem serve` reads `./config.yaml`; use
+  `--config path.yaml` for another file. A missing config file is always an
+  error (there is no defaults-only run).
+- **Docker / Compose:** never `COPY` the file into the image. Bind-mount it at
+  runtime — the image runs `serve --config /etc/temtem/config.yaml`:
+  `-v ./config.yaml:/etc/temtem/config.yaml:ro`. The container runs as a
+  nonroot user (uid 65532), so the file must be readable by it
+  (`chmod 644 config.yaml`).
+- **Kubernetes:** keep the file in a `Secret` (or a `ConfigMap` for
+  non-secrets), mount it as a volume at `/etc/temtem`, and
+  `kubectl rollout restart` after changing it (config is read once at start).
+  Mount the directory rather than using `subPath`, which doesn't pick up
+  Secret updates.
+- **Migrations** are embedded in the binary and use the same file:
+  `temtem migrate <up|down N|goto V|force V|version|create NAME>` (the `make
+  migrate-*` targets wrap it). There is no separate `.env` or migrate CLI.
+  `postgres.host` must resolve from wherever it runs — `localhost` on your
+  machine, `koer-postgres` inside the compose network (`make compose-migrate`)
+  — so use `CONFIG=other.yaml` / `--config` for the other context. In
+  Kubernetes, run it as an init container with the same mounted config:
+
+  ```yaml
+  initContainers:
+    - name: migrate
+      image: temtem:latest
+      args: ["migrate", "--config", "/etc/temtem/config.yaml", "up"]
+      volumeMounts: [{name: config, mountPath: /etc/temtem, readOnly: true}]
+  ```
+
+  Concurrent runs are safe (Postgres advisory lock). Use `force V` only to
+  recover from a failed (dirty) migration, and always pass an explicit `N` to
+  `down`.
 
 ## Using this template for a new service
 
-1. Copy the repo; replace module path `github.com/kurnhyalcantara/temtem` and
-   the `TEMTEM_` env prefix (`config/config.go`).
+1. Copy the repo; replace module path `github.com/kurnhyalcantara/temtem`.
 2. Replace the `example` slice with your first real capability following
    [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#adding-or-changing-a-capability-recipe).
 3. Update `app.name` in config and the compose/CI image names.
