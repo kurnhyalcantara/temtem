@@ -20,8 +20,11 @@ COPY --from=builder /out/server /server
 # gRPC, HTTP gateway, ops (metrics/health)
 EXPOSE 9090 8080 9100
 
-ENTRYPOINT ["/server"]
-# The config file is mounted at runtime (never baked into the image):
+# The app reads ./config.yaml, i.e. /etc/temtem/config.yaml here. It is mounted
+# at runtime (never baked into the image):
 #   docker: -v ./config.yaml:/etc/temtem/config.yaml:ro
 #   k8s:    Secret volume mounted at /etc/temtem
-CMD ["serve", "--config", "/etc/temtem/config.yaml"]
+WORKDIR /etc/temtem
+
+ENTRYPOINT ["/server"]
+CMD ["serve"]

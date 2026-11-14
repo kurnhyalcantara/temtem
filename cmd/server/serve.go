@@ -25,7 +25,7 @@ func newServeCmd() *cobra.Command {
 		Short: "Run the gRPC server, REST gateway, and ops server",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := config.Load(configPath)
+			cfg, err := config.Load(config.Path)
 			if err != nil {
 				return err
 			}

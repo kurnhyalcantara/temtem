@@ -5,8 +5,6 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
-
-	"github.com/kurnhyalcantara/temtem/config"
 )
 
 // Build metadata, injected via -ldflags at build time (see the Makefile). They
@@ -16,10 +14,6 @@ var (
 	buildCommit  = "none"
 	buildDate    = "unknown"
 )
-
-// configPath is bound to the persistent --config flag and consumed by the
-// subcommands that load configuration.
-var configPath string
 
 func execute() {
 	if err := newRootCmd().Execute(); err != nil {
@@ -39,9 +33,6 @@ func newRootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.PersistentFlags().StringVar(&configPath, "config", config.DefaultPath,
-		"path to the yaml config file (overrides built-in defaults; see config.yaml.example)")
-
 	root.AddCommand(newServeCmd(), newVersionCmd(), newMigrateCmd())
 	return root
 }

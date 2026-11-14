@@ -99,10 +99,10 @@ them all.
 
 - **Local:** `cp config.yaml.example config.yaml` (gitignored and
   dockerignored — it holds secrets). `temtem serve` reads `./config.yaml`; use
-  `--config path.yaml` for another file. A missing config file is always an
-  error (there is no defaults-only run).
+  The path is fixed (relative to the working directory); a missing file is
+  always an error (there is no defaults-only run).
 - **Docker / Compose:** never `COPY` the file into the image. Bind-mount it at
-  runtime — the image runs `serve --config /etc/temtem/config.yaml`:
+  runtime — the image's working directory is `/etc/temtem`, so `serve` reads `/etc/temtem/config.yaml`:
   `-v ./config.yaml:/etc/temtem/config.yaml:ro`. The container runs as a
   nonroot user (uid 65532), so the file must be readable by it
   (`chmod 644 config.yaml`).
@@ -115,15 +115,17 @@ them all.
   `temtem migrate <up|down N|goto V|force V|version|create NAME>` (the `make
   migrate-*` targets wrap it). There is no separate `.env` or migrate CLI.
   `postgres.host` must resolve from wherever it runs — `localhost` on your
-  machine, `koer-postgres` inside the compose network (`make compose-migrate`)
-  — so use `CONFIG=other.yaml` / `--config` for the other context. In
-  Kubernetes, run it as an init container with the same mounted config:
+  machine, `koer-postgres` inside the compose network (`make compose-migrate`
+  mounts `./config.yaml`). The path is fixed, so if the two differ, change the
+  host in the file or point the compose volume at a second file (e.g.
+  `./config.compose.yaml:/etc/temtem/config.yaml:ro`). In Kubernetes, run it
+  as an init container with the same mounted config:
 
   ```yaml
   initContainers:
     - name: migrate
       image: temtem:latest
-      args: ["migrate", "--config", "/etc/temtem/config.yaml", "up"]
+      args: ["migrate", "up"]
       volumeMounts: [{name: config, mountPath: /etc/temtem, readOnly: true}]
   ```
 

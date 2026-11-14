@@ -27,7 +27,7 @@ import (
 func TestPostgresExampleRepository(t *testing.T) {
 	// Use the repo-root config.yaml if there is one (tests run from this
 	// package directory), else defaults.
-	path := "../../" + config.DefaultPath
+	path := "../../" + config.Path
 	if _, err := os.Stat(path); err != nil {
 		path = ""
 	}

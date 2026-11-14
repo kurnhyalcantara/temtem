@@ -39,7 +39,7 @@ proto-update:
 	go get github.com/kurnhyalcantara/probopass@latest
 	go mod tidy
 
-MIGRATE := go run ./cmd/server migrate --config config.yaml
+MIGRATE := go run ./cmd/server migrate
 
 migrate-up:
 	$(MIGRATE) up
@@ -64,7 +64,7 @@ compose-down:
 	$(COMPOSE) --profile app down
 
 compose-migrate:
-	$(COMPOSE) --profile app run --rm app migrate --config /etc/temtem/config.yaml up
+	$(COMPOSE) --profile app run --rm app migrate up
 
 tidy:
 	go mod tidy

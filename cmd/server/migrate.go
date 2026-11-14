@@ -119,7 +119,7 @@ func ignoreNoChange(c *cobra.Command, err error) error {
 
 // withMigrator builds a migrator from the config file, runs fn, and closes it.
 func withMigrator(c *cobra.Command, fn func(*migrate.Migrate) error) error {
-	cfg, err := config.Load(configPath)
+	cfg, err := config.Load(config.Path)
 	if err != nil {
 		return err
 	}

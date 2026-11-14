@@ -19,8 +19,10 @@ import (
 	"github.com/knadh/koanf/v2"
 )
 
-// DefaultPath is the config file the CLI reads when --config is not given.
-const DefaultPath = "config.yaml"
+// Path is the config file the CLI reads. It is relative to the working
+// directory: the repo root locally, and /etc/temtem in the container image
+// (its WORKDIR, where the file is mounted at runtime).
+const Path = "config.yaml"
 
 type Config struct {
 	App      App      `koanf:"app"`
