@@ -29,7 +29,7 @@ Layering rules (depguard-enforced):
 
 Cross-cutting:
 - Errors: return `*apperror.Error` from usecases/repositories; `middleware.AppError` maps to gRPC codes and the gateway error handler maps those to HTTP JSON. Repositories convert driver errors to domain errors (`pgx.ErrNoRows` → `domain.ErrNotFound`).
-- Config: koanf, precedence defaults < yaml file. The app reads only `config.yaml` (fixed path, relative to the working dir — `/etc/temtem` in the image; copy `config.yaml.example`; gitignored + dockerignored, mounted at runtime in containers, never COPY'd). It does not read env vars. `temtem migrate` uses the same file; there is no `.env`.
+- Config: koanf, yaml only — no built-in defaults and no env vars; `config.Load` validates that every required key is set. The app reads only `config.yaml` (fixed path, relative to the working dir — `/etc/temtem` in the image; copy `config.yaml.example`; gitignored + dockerignored, mounted at runtime in containers, never COPY'd). It does not read env vars. `temtem migrate` uses the same file; there is no `.env`.
 
 ## Adding or changing a capability
 

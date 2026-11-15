@@ -1,13 +1,15 @@
 # Copy to config.yaml (gitignored + dockerignored) and fill in real values:
 #   cp config.yaml.example config.yaml
 #
-# Only keys that differ from the built-in defaults (config/config.go) need to be
-# set. Environment variables are NOT read. In containers, mount this file at
+# There are no built-in defaults: every key below is required (telemetry.* only
+# when enabled), and startup fails listing any that are missing. Environment
+# variables are NOT read. In containers, mount this file at
 # runtime (Docker bind mount / Kubernetes Secret) — never COPY it into the image.
 
 app:
   name: temtem
   env: development        # development | staging | production
+  version: dev            # optional; reported in logs/telemetry
 
 server:
   grpc_port: 9090
@@ -15,8 +17,7 @@ server:
   metrics_port: 9100
   shutdown_timeout: 15s
 
-# No password default — must be set explicitly. `temtem migrate` reads this
-# section too, so there is no separate .env.
+# `temtem migrate` reads this section too, so there is no separate .env.
 postgres:
   host: localhost
   port: 5432

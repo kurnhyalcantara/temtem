@@ -5,13 +5,11 @@
 //
 //	make docker-up && make migrate-up && make test-integration
 //
-// Connection settings come from the repo-root config.yaml when present,
-// otherwise the built-in defaults.
+// Connection settings come from the repo-root config.yaml.
 package integration
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 
@@ -25,20 +23,10 @@ import (
 )
 
 func TestPostgresExampleRepository(t *testing.T) {
-	// Use the repo-root config.yaml if there is one (tests run from this
-	// package directory), else defaults.
-	path := "../../" + config.Path
-	if _, err := os.Stat(path); err != nil {
-		path = ""
-	}
-	cfg, err := config.Load(path)
+	// Tests run from this package directory; use the repo-root config.yaml.
+	cfg, err := config.Load("../../config.yaml")
 	if err != nil {
 		t.Fatalf("load config: %v", err)
-	}
-	// Default to the docker-compose credentials so the test runs out of the
-	// box when no config file supplies a password.
-	if cfg.Postgres.Password == "" {
-		cfg.Postgres.Password = "temtem"
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

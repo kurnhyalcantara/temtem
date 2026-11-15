@@ -18,6 +18,11 @@ import (
 	"github.com/kurnhyalcantara/temtem/container"
 )
 
+// configPath is the config file the CLI reads (serve and migrate). It is
+// relative to the working directory: the repo root locally. The /etc/temtem in
+// the container image (its WORKDIR, where the file is mounted at runtime).
+const configPath = "config.yaml"
+
 // newServeCmd builds the command that runs the service.
 func newServeCmd() *cobra.Command {
 	return &cobra.Command{
@@ -25,7 +30,7 @@ func newServeCmd() *cobra.Command {
 		Short: "Run the gRPC server, REST gateway, and ops server",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := config.Load(config.Path)
+			cfg, err := config.Load(configPath)
 			if err != nil {
 				return err
 			}

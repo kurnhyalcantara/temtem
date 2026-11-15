@@ -72,7 +72,7 @@ Ops endpoints on :9100: `/metrics`, `/healthz`, `/readyz`.
 
 ```
 cmd/server/       cobra CLI: serve (config → container → run) + version
-config/           config loader (defaults < config.yaml)
+config/           config loader (config.yaml only, validated)
 internal/
   domain/         pure domain models and invariants
   usecase/        application logic (interface + impl; tests against a fake repo)
@@ -92,15 +92,15 @@ consumed as a module dependency.
 
 ## Configuration
 
-The app reads a single yaml file: precedence is defaults (`config/config.go`)
-< `config.yaml`. Environment variables are **not** read by the app. The file
-only needs the keys that differ from the defaults; `config.yaml.example` lists
-them all.
+The app reads a single yaml file, `config.yaml`, and nothing else: there are no
+built-in defaults and environment variables are **not** read. Every key in
+`config.yaml.example` is required (`app.version` and `telemetry.*` aside);
+startup fails listing any that are missing.
 
 - **Local:** `cp config.yaml.example config.yaml` (gitignored and
   dockerignored — it holds secrets). `temtem serve` reads `./config.yaml`; use
   The path is fixed (relative to the working directory); a missing file is
-  always an error (there is no defaults-only run).
+  always an error.
 - **Docker / Compose:** never `COPY` the file into the image. Bind-mount it at
   runtime — the image's working directory is `/etc/temtem`, so `serve` reads `/etc/temtem/config.yaml`:
   `-v ./config.yaml:/etc/temtem/config.yaml:ro`. The container runs as a
