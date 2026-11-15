@@ -19,43 +19,64 @@ import (
 	"github.com/knadh/koanf/v2"
 )
 
-type Config struct {
-	App      App      `koanf:"app"`
-	Server   Server   `koanf:"server"`
-	Postgres Postgres `koanf:"postgres"`
-	Redis    Redis    `koanf:"redis"`
-	Log      Log      `koanf:"log"`
-	// scaffold:telemetry:start
-	Telemetry Telemetry `koanf:"telemetry"`
-	// scaffold:telemetry:end
-}
+type (
+	Config struct {
+		App      App      `koanf:"app"`
+		Server   Server   `koanf:"server"`
+		Postgres Postgres `koanf:"postgres"`
+		Redis    Redis    `koanf:"redis"`
+		Log      Log      `koanf:"log"`
+		// scaffold:telemetry:start
+		Telemetry Telemetry `koanf:"telemetry"`
+		// scaffold:telemetry:end
+	}
 
-type App struct {
-	Name    string `koanf:"name"`
-	Env     string `koanf:"env"` // development | staging | production
-	Version string `koanf:"version"`
-}
+	App struct {
+		Name    string `koanf:"name"`
+		Env     string `koanf:"env"` // development | staging | production
+		Version string `koanf:"version"`
+	}
+
+	Server struct {
+		GRPCPort        int           `koanf:"grpc_port"`
+		HTTPPort        int           `koanf:"http_port"`
+		MetricsPort     int           `koanf:"metrics_port"`
+		ShutdownTimeout time.Duration `koanf:"shutdown_timeout"`
+	}
+
+	Postgres struct {
+		Host            string        `koanf:"host"`
+		Port            int           `koanf:"port"`
+		User            string        `koanf:"user"`
+		Password        string        `koanf:"password"`
+		Database        string        `koanf:"database"`
+		SSLMode         string        `koanf:"ssl_mode"`
+		MaxConns        int32         `koanf:"max_conns"`
+		MinConns        int32         `koanf:"min_conns"`
+		MaxConnLifetime time.Duration `koanf:"max_conn_lifetime"`
+	}
+
+	Redis struct {
+		Addr     string `koanf:"addr"`
+		Password string `koanf:"password"`
+		DB       int    `koanf:"db"`
+	}
+
+	Log struct {
+		Level  string `koanf:"level"`  // debug | info | warn | error
+		Format string `koanf:"format"` // json | text
+	}
+
+	// scaffold:telemetry:start
+	Telemetry struct {
+		Enabled      bool    `koanf:"enabled"`
+		OTLPEndpoint string  `koanf:"otlp_endpoint"`
+		SampleRatio  float64 `koanf:"sample_ratio"`
+	}
+	// scaffold:telemetry:end
+)
 
 func (a App) IsProduction() bool { return a.Env == "production" }
-
-type Server struct {
-	GRPCPort        int           `koanf:"grpc_port"`
-	HTTPPort        int           `koanf:"http_port"`
-	MetricsPort     int           `koanf:"metrics_port"`
-	ShutdownTimeout time.Duration `koanf:"shutdown_timeout"`
-}
-
-type Postgres struct {
-	Host            string        `koanf:"host"`
-	Port            int           `koanf:"port"`
-	User            string        `koanf:"user"`
-	Password        string        `koanf:"password"`
-	Database        string        `koanf:"database"`
-	SSLMode         string        `koanf:"ssl_mode"`
-	MaxConns        int32         `koanf:"max_conns"`
-	MinConns        int32         `koanf:"min_conns"`
-	MaxConnLifetime time.Duration `koanf:"max_conn_lifetime"`
-}
 
 // DSN returns the connection URL. User and password are percent-encoded, so
 // reserved characters (e.g. '@') are safe.
@@ -69,28 +90,6 @@ func (p Postgres) DSN() string {
 	}
 	return u.String()
 }
-
-type Redis struct {
-	Addr     string `koanf:"addr"`
-	Password string `koanf:"password"`
-	DB       int    `koanf:"db"`
-	// CacheTTL bounds how long the read-through cache decorator keeps entries.
-	CacheTTL time.Duration `koanf:"cache_ttl"`
-}
-
-type Log struct {
-	Level  string `koanf:"level"`  // debug | info | warn | error
-	Format string `koanf:"format"` // json | text
-}
-
-// scaffold:telemetry:start
-type Telemetry struct {
-	Enabled      bool    `koanf:"enabled"`
-	OTLPEndpoint string  `koanf:"otlp_endpoint"`
-	SampleRatio  float64 `koanf:"sample_ratio"`
-}
-
-// scaffold:telemetry:end
 
 // Load reads the yaml file at path, decodes it into Config, and validates it.
 // There are no built-in defaults: every required key must be present in the
@@ -142,7 +141,6 @@ func (c *Config) validate() error {
 	require(c.Postgres.MaxConnLifetime > 0, "postgres.max_conn_lifetime")
 
 	require(c.Redis.Addr != "", "redis.addr")
-	require(c.Redis.CacheTTL > 0, "redis.cache_ttl")
 
 	require(c.Log.Level != "", "log.level")
 	require(c.Log.Format != "", "log.format")
