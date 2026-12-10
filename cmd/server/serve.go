@@ -23,7 +23,6 @@ import (
 // the container image (its WORKDIR, where the file is mounted at runtime).
 const configPath = "config.yaml"
 
-// newServeCmd builds the command that runs the service.
 func newServeCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "serve",

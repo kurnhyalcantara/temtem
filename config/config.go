@@ -57,9 +57,10 @@ type (
 	}
 
 	Redis struct {
-		Addr     string `koanf:"addr"`
-		Password string `koanf:"password"`
-		DB       int    `koanf:"db"`
+		Addr     string        `koanf:"addr"`
+		Password string        `koanf:"password"`
+		DB       int           `koanf:"db"`
+		CacheTTL time.Duration `koanf:"cache_ttl"`
 	}
 
 	Log struct {
@@ -91,9 +92,6 @@ func (p Postgres) DSN() string {
 	return u.String()
 }
 
-// Load reads the yaml file at path, decodes it into Config, and validates it.
-// There are no built-in defaults: every required key must be present in the
-// file (see config.yaml.example), and a missing or unreadable file is an error.
 func Load(path string) (*Config, error) {
 	k := koanf.New(".")
 

@@ -22,8 +22,6 @@ func execute() {
 	}
 }
 
-// newRootCmd assembles the command tree. The root has no run behaviour of its own;
-// `serve` runs the service.
 func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "temtem",
