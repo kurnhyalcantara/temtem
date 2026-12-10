@@ -72,7 +72,7 @@ Ops endpoints on :9100: `/metrics`, `/healthz`, `/readyz`.
 
 ```
 cmd/server/       cobra CLI: serve (config → container → run) + version
-config/           config loader (config.yaml only, validated)
+config/           config loader (config.yaml only)
 internal/
   domain/         pure domain models and invariants
   usecase/        application logic (interface + impl; tests against a fake repo)

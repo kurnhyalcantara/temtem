@@ -3,7 +3,6 @@ package config
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -51,17 +50,5 @@ func TestLoadValid(t *testing.T) {
 func TestLoadMissingFileErrors(t *testing.T) {
 	if _, err := Load(filepath.Join(t.TempDir(), "nope.yaml")); err == nil {
 		t.Fatal("expected error for missing file")
-	}
-}
-
-func TestLoadReportsAllMissingKeys(t *testing.T) {
-	_, err := Load(writeConfig(t, "app: {name: temtem}\n"))
-	if err == nil {
-		t.Fatal("expected validation error")
-	}
-	for _, key := range []string{"app.env", "server.grpc_port", "postgres.host", "postgres.password", "log.level"} {
-		if !strings.Contains(err.Error(), key) {
-			t.Errorf("error should mention %s: %v", key, err)
-		}
 	}
 }

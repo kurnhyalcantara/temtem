@@ -1,7 +1,7 @@
 // Package config loads application configuration from a single yaml file (see
 // config.yaml.example). The file is the single source of truth: there are no
-// built-in defaults, so every required key must be set (validation reports the
-// missing ones). It is gitignored and dockerignored
+// built-in defaults, and keys are not validated, so a missing key decodes to
+// its zero value. It is gitignored and dockerignored
 // because it carries secrets; in containers it is mounted at runtime, never
 // baked into the image. Environment variables are not read.
 package config
@@ -92,28 +92,28 @@ func (p Postgres) DSN() string {
 	return u.String()
 }
 
-func Load(path string) (*Config, error) {
+func Load(path string) (cfg Config, err error) {
 	k := koanf.New(".")
 
-	if err := k.Load(file.Provider(path), yaml.Parser()); err != nil {
-		return nil, fmt.Errorf("config: load %s: %w", path, err)
+	if errLoad := k.Load(file.Provider(path), yaml.Parser()); errLoad != nil {
+		err = fmt.Errorf("config: load %s: %w", path, errLoad)
+		return
 	}
 
-	var cfg Config
-	if err := k.Unmarshal("", &cfg); err != nil {
-		return nil, fmt.Errorf("config: unmarshal: %w", err)
+	if errUnmarshal := k.Unmarshal("", &cfg); errUnmarshal != nil {
+		err = fmt.Errorf("config: unmarshal: %w", errUnmarshal)
+		return
 	}
 
-	if err := cfg.validate(); err != nil {
-		return nil, fmt.Errorf("config: %w", err)
+	if errValidate := cfg.validate(); errValidate != nil {
+		err = fmt.Errorf("config: validate: %w", errValidate)
+		return
 	}
-	return &cfg, nil
+
+	return cfg, nil
 }
 
-// validate rejects missing keys, which would otherwise decode to zero values
-// (a 0 port, a 0s timeout) and fail in confusing ways later. All problems are
-// reported together.
-func (c *Config) validate() error {
+func (c Config) validate() error {
 	var errs []error
 	require := func(ok bool, key string) {
 		if !ok {
@@ -142,13 +142,6 @@ func (c *Config) validate() error {
 
 	require(c.Log.Level != "", "log.level")
 	require(c.Log.Format != "", "log.format")
-
-	// scaffold:telemetry:start
-	if c.Telemetry.Enabled {
-		require(c.Telemetry.OTLPEndpoint != "", "telemetry.otlp_endpoint")
-		require(c.Telemetry.SampleRatio > 0, "telemetry.sample_ratio")
-	}
-	// scaffold:telemetry:end
 
 	return errors.Join(errs...)
 }

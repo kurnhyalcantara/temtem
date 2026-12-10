@@ -66,7 +66,7 @@ type Container struct {
 }
 
 // Build constructs the full application graph.
-func Build(ctx context.Context, cfg *config.Config) (*Container, error) {
+func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 	log := logger.New(logger.Config{
 		Level:   cfg.Log.Level,
 		Format:  cfg.Log.Format,
@@ -163,7 +163,7 @@ func Build(ctx context.Context, cfg *config.Config) (*Container, error) {
 	// scaffold:example:end
 
 	return &Container{
-		Config:   cfg,
+		Config:   &cfg,
 		Logger:   log,
 		Postgres: pg,
 		// scaffold:redis:start
