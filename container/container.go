@@ -1,7 +1,3 @@
-// Package container is the application's composition root: Build wires
-// configuration, infrastructure, repositories, usecases, handlers, and
-// middleware into runnable servers; Close releases everything in reverse
-// order.
 package container
 
 import (
@@ -14,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	// scaffold:example:start
+	"github.com/jackc/pgx/v5/stdlib"
+
 	examplev1 "github.com/kurnhyalcantara/probopass/gen/go/probopass/example/v1"
 	// scaffold:example:end
 	// scaffold:redis:start
@@ -24,7 +22,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	"github.com/kurnhyalcantara/kingler/pkg/middleware"
-	platgrpc "github.com/kurnhyalcantara/kingler/pkg/platform/grpc"
+	_grpc "github.com/kurnhyalcantara/kingler/pkg/platform/grpc"
 	"github.com/kurnhyalcantara/kingler/pkg/platform/logger"
 	"github.com/kurnhyalcantara/kingler/pkg/platform/postgres"
 
@@ -35,7 +33,7 @@ import (
 	"github.com/kurnhyalcantara/kingler/pkg/platform/telemetry"
 	// scaffold:telemetry:end
 	// scaffold:example:start
-	platvalidator "github.com/kurnhyalcantara/kingler/pkg/platform/validator"
+	_validator "github.com/kurnhyalcantara/kingler/pkg/platform/validator"
 	// scaffold:example:end
 
 	"github.com/kurnhyalcantara/temtem/config"
@@ -65,9 +63,8 @@ type Container struct {
 	gatewayConn *grpclib.ClientConn
 }
 
-// Build constructs the full application graph.
 func Build(ctx context.Context, cfg config.Config) (*Container, error) {
-	log := logger.New(logger.Config{
+	log := logger.New(&logger.Config{
 		Level:   cfg.Log.Level,
 		Format:  cfg.Log.Format,
 		Name:    cfg.App.Name,
@@ -76,7 +73,7 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 	})
 
 	// scaffold:telemetry:start
-	tel, err := telemetry.New(ctx, telemetry.Config{
+	tel, err := telemetry.New(ctx, &telemetry.Config{
 		Name:         cfg.App.Name,
 		Version:      cfg.App.Version,
 		Env:          cfg.App.Env,
@@ -89,7 +86,7 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 	}
 	// scaffold:telemetry:end
 
-	pg, err := postgres.New(ctx, postgres.Config{
+	pg, err := postgres.New(ctx, &postgres.Config{
 		DSN:             cfg.Postgres.DSN(),
 		MaxConns:        cfg.Postgres.MaxConns,
 		MinConns:        cfg.Postgres.MinConns,
@@ -100,7 +97,7 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 	}
 
 	// scaffold:redis:start
-	rdb, err := redis.New(ctx, redis.Config{
+	rdb, err := redis.New(ctx, &redis.Config{
 		Addr:     cfg.Redis.Addr,
 		Password: cfg.Redis.Password,
 		DB:       cfg.Redis.DB,
@@ -112,7 +109,7 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 	// scaffold:redis:end
 
 	// scaffold:example:start
-	baseValidator := platvalidator.New()
+	baseValidator := _validator.New()
 
 	// Example feature: repository -> usecase -> handler.
 	// scaffold:redis:start
@@ -131,7 +128,7 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 	// scaffold:example:end
 
 	// Interceptor chain, outermost first.
-	grpcServer, healthServer := platgrpc.NewServer(
+	grpcServer, healthServer := _grpc.NewServer(
 		middleware.RequestID(),
 		middleware.Recovery(log),
 		middleware.Logging(log),
@@ -142,8 +139,21 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 	// scaffold:example:end
 	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 
-	gatewayMux := platgrpc.NewGatewayMux(middleware.GatewayOptions()...)
-	gatewayConn, err := platgrpc.NewLoopbackClient(cfg.Server.GRPCPort)
+	// scaffold:example:start
+	errCatalog, err := repository.NewErrorCatalog(stdlib.OpenDBFromPool(pg), log)
+	if err != nil {
+		pg.Close()
+		// scaffold:redis:start
+		_ = rdb.Close()
+		// scaffold:redis:end
+		return nil, fmt.Errorf("container: %w", err)
+	}
+	gatewayMux := _grpc.NewGatewayMux(middleware.GatewayOptions(handler.ErrorPolicy(errCatalog))...)
+	// scaffold:example:end
+	// scaffold:example:else:start
+	// scaffold> gatewayMux := _grpc.NewGatewayMux(middleware.GatewayOptions()...)
+	// scaffold:example:else:end
+	gatewayConn, err := _grpc.NewLoopbackClient(cfg.Server.GRPCPort)
 	if err != nil {
 		pg.Close()
 		// scaffold:redis:start

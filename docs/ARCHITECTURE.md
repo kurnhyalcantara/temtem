@@ -113,8 +113,26 @@ Manual constructor wiring — no DI framework, no codegen, no reflection.
   (`pkg/apperror`) with a transport-agnostic code; wrapped causes
   are logged but never sent to clients.
 - The `middleware.AppError` interceptor maps codes to gRPC statuses; the
-  gateway error handler (`middleware.GatewayOptions`) maps those to HTTP with a
-  `{"code","message"}` JSON body.
+  gateway error handler (`middleware.GatewayOptions`) renders them as RFC 7807
+  problem documents (`application/problem+json`).
+- Business errors additionally carry a business code and a client code:
+  `apperror.NotFound(...).WithBiz(domain.ErrCodeExampleNotFound, domain.ClientBack)`.
+  The code constants live in `internal/domain/errcode.go` (plain strings, so the
+  domain stays pure); usecases and the validator attach them. The interceptor
+  forwards them as an `ErrorInfo` detail, and REST renders an RFC 7807 problem
+  document (`type`, `title`, `detail`, `instance`, `code`, `code_client`,
+  `trace_id`) with HTTP 200. Errors without a business code are system errors:
+  `ERR-SYSTEM-001` with the real HTTP status.
+- `title`/`detail` come from the database: `repository.NewErrorCatalog` wraps
+  `errcatalog.NewSQL` over the service's own pool (`stdlib.OpenDBFromPool`),
+  resolving `error_feature` by (`rc`, `type`) and falling back to
+  `error_general` by `rc` (migration `000003_create_error_catalog`).
+  `handler.ErrorPolicy` holds the REST rules (codes that keep a real HTTP
+  status, masked codes, the code for a malformed body). gRPC callers still
+  receive the gRPC status plus the `ErrorInfo`.
+- REST handlers must be registered over a gRPC connection (`handler.RegisterREST`
+  with the loopback client), never `RegisterXxxHandlerServer`: the in-process
+  variant skips the interceptors and the business code would be lost.
 - Repositories translate driver errors to domain errors (`pgx.ErrNoRows` →
   `domain.ErrNotFound`); usecases translate domain errors to apperrors.
 

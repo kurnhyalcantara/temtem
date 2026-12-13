@@ -106,7 +106,7 @@ func (u *exampleUsecase) Delete(ctx context.Context, id string) error {
 
 func mapNotFound(err error) error {
 	if errors.Is(err, domain.ErrNotFound) {
-		return apperror.NotFound("example not found")
+		return apperror.NotFound("example not found").WithBiz(domain.ErrCodeExampleNotFound, domain.ClientBack)
 	}
 	return apperror.Internal(err)
 }

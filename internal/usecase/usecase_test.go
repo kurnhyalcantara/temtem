@@ -205,3 +205,17 @@ func TestListRejectsBadToken(t *testing.T) {
 	}
 	assertCode(t, err, apperror.CodeInvalidArgument)
 }
+
+func TestGetNotFoundCarriesBusinessCode(t *testing.T) {
+	uc := New(newFakeRepo())
+
+	_, err := uc.Get(context.Background(), "missing")
+
+	appErr, ok := errors.AsType[*apperror.Error](err)
+	if !ok {
+		t.Fatalf("expected *apperror.Error, got %v", err)
+	}
+	if appErr.BizCode != domain.ErrCodeExampleNotFound || appErr.ClientCode != domain.ClientBack {
+		t.Fatalf("unexpected business code: %+v", appErr)
+	}
+}

@@ -32,7 +32,7 @@ func TestPostgresExampleRepository(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	pool, err := postgres.New(ctx, postgres.Config{
+	pool, err := postgres.New(ctx, &postgres.Config{
 		DSN:             cfg.Postgres.DSN(),
 		MaxConns:        cfg.Postgres.MaxConns,
 		MinConns:        cfg.Postgres.MinConns,
