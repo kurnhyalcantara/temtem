@@ -14,10 +14,12 @@ import (
 	"github.com/kurnhyalcantara/temtem/internal/domain"
 )
 
-// ErrorPolicy is how REST renders errors: business errors become HTTP 200
-// as RFC 7807 problem documents, except the codes that keep a real
-// status. A malformed request body rejected by the gateway itself is
-// reported as ErrCodeBadRequest. Pass the result to middleware.GatewayOptions.
+// ErrorPolicy is how REST renders responses. Successful responses are
+// wrapped in the success envelope (code "00", title/detail from the catalog,
+// the response message under "data"). Business errors become HTTP 200 as
+// RFC 7807 problem documents, except the codes that keep a real status. A
+// malformed request body rejected by the gateway itself is reported as
+// ErrCodeBadRequest. Pass the result to middleware.GatewayOptions.
 func ErrorPolicy(catalog errcatalog.Catalog) middleware.GatewayConfig {
 	return middleware.GatewayConfig{
 		Catalog:              catalog,

@@ -25,7 +25,7 @@ Layering rules (depguard-enforced):
 - `usecase` never imports the probopass proto stubs, `platform/`, drivers, or `internal/handler` (including `handler/dto` and `handler/mapper`). It takes primitive/domain inputs and returns domain or usecase-owned types; the `dto` package is a handler concern. If a usecase needs a platform capability, define a small interface in the usecase package and inject it from the container.
 - Proto types stop at `handler`/`handler/mapper`; they never reach usecases or the domain.
 - `platform/**` (in `kingler`) is infrastructure initialization only — must not import `internal/` or `container/`. Platform constructors take a single `Config` struct (the source of truth), not functional options — e.g. `postgres.New(ctx, postgres.Config{DSN: …})`.
-- A `repository` is any outbound adapter (DB, cache, other services, brokers), not just database access. Interface in `internal/repository`, implementations beside it, composable (see the Redis read-through decorator `NewRedisCache`).
+- A `repository` is any outbound adapter (DB, cache, other services, brokers), not just database access. Interface in `internal/repository`, implementations beside it, composable (see the Redis read-through decorator `NewRedisCache`). A gRPC adapter to another service dials with `middleware.ClientAppError()`, so upstream errors arrive as `*apperror.Error` (see `docs/ARCHITECTURE.md` › Error handling).
 
 Cross-cutting:
 - Errors: return `*apperror.Error` from usecases/repositories; `middleware.AppError` maps to gRPC codes and the gateway error handler maps those to HTTP JSON. Repositories convert driver errors to domain errors (`pgx.ErrNoRows` → `domain.ErrNotFound`).

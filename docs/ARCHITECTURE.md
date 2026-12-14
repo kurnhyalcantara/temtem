@@ -121,18 +121,30 @@ Manual constructor wiring — no DI framework, no codegen, no reflection.
   domain stays pure); usecases and the validator attach them. The interceptor
   forwards them as an `ErrorInfo` detail, and REST renders an RFC 7807 problem
   document (`type`, `title`, `detail`, `instance`, `code`, `code_client`,
-  `trace_id`) with HTTP 200. Errors without a business code are system errors:
+  `trace_id`, and `WithData` fields under `data`) with HTTP 200. Errors without a business code are system errors:
   `ERR-SYSTEM-001` with the real HTTP status.
 - `title`/`detail` come from the database: `repository.NewErrorCatalog` wraps
   `errcatalog.NewSQL` over the service's own pool (`stdlib.OpenDBFromPool`),
-  resolving `error_feature` by (`rc`, `type`) and falling back to
-  `error_general` by `rc` (migration `000003_create_error_catalog`).
+  resolving `rc_feature` by (`rc`, `type`) and falling back to
+  `rc_general` by `rc` (migrations `000003_create_error_catalog` and
+  `000004_rename_rc_catalog`). The success code `00` lives in `rc_general`.
   `handler.ErrorPolicy` holds the REST rules (codes that keep a real HTTP
   status, masked codes, the code for a malformed body). gRPC callers still
   receive the gRPC status plus the `ErrorInfo`.
+- Successful REST responses are wrapped by the gateway: `code` and
+  `code_client` (`00`), `title`/`detail` from the catalog, and the response
+  message under `data` (`{}` for an empty message). Proto response messages
+  hold only the payload; gRPC callers receive them unwrapped.
 - REST handlers must be registered over a gRPC connection (`handler.RegisterREST`
   with the loopback client), never `RegisterXxxHandlerServer`: the in-process
   variant skips the interceptors and the business code would be lost.
+- Outbound adapters that call another service over gRPC dial it with
+  `middleware.ClientAppError()` in `ClientConfig.DialOptions` (never on the
+  loopback connection). Upstream business errors arrive as `*apperror.Error`
+  with the upstream code; adapters either map them to this service's own codes
+  or return them as is, which forwards the upstream code to clients on
+  purpose. Transport failures and upstream system errors arrive as
+  `apperror.Internal`.
 - Repositories translate driver errors to domain errors (`pgx.ErrNoRows` →
   `domain.ErrNotFound`); usecases translate domain errors to apperrors.
 

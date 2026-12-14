@@ -42,6 +42,7 @@ func testCatalog() errcatalog.Catalog {
 	return errcatalog.Static{General: map[string]errcatalog.Message{
 		domain.ErrCodeExampleNotFound: {Title: "Data tidak ditemukan", Desc: "Data yang dicari tidak ditemukan."},
 		domain.ErrCodeBadRequest:      {Title: "Permintaan tidak valid", Desc: "Periksa kembali data yang Anda kirim."},
+		"00":                          {Title: "Berhasil", Desc: "Permintaan berhasil diproses."},
 	}}
 }
 
@@ -133,7 +134,7 @@ func TestRESTMalformedBodyUsesBadRequestCode(t *testing.T) {
 	}
 }
 
-func TestRESTSuccessUsesSnakeCaseFields(t *testing.T) {
+func TestRESTSuccessIsEnvelopeWithSnakeCaseData(t *testing.T) {
 	gw := newGateway(t)
 
 	status, body := call(t, http.MethodGet, gw.URL+"/v1/examples/"+knownID, "")
@@ -141,7 +142,11 @@ func TestRESTSuccessUsesSnakeCaseFields(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, body=%v", status, body)
 	}
-	example, _ := body["example"].(map[string]any)
+	if body["code"] != "00" || body["code_client"] != "00" || body["title"] != "Berhasil" || body["detail"] != "Permintaan berhasil diproses." {
+		t.Fatalf("unexpected envelope: %v", body)
+	}
+	data, _ := body["data"].(map[string]any)
+	example, _ := data["example"].(map[string]any)
 	if example["id"] != knownID {
 		t.Fatalf("unexpected body: %v", body)
 	}
