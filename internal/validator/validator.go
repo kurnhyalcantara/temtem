@@ -6,8 +6,8 @@ import (
 	"github.com/kurnhyalcantara/kingler/pkg/apperror"
 	_validator "github.com/kurnhyalcantara/kingler/pkg/platform/validator"
 
+	"github.com/kurnhyalcantara/temtem/internal/delivery/dto"
 	"github.com/kurnhyalcantara/temtem/internal/domain"
-	"github.com/kurnhyalcantara/temtem/internal/handler/dto"
 )
 
 type Validator struct {

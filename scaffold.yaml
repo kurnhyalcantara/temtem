@@ -43,7 +43,7 @@ toggles:
       - internal/usecase
       - internal/repository
       - internal/validator
-      - internal/handler
+      - internal/delivery
       - test/integration
       - migrations/000001_create_examples.up.sql
       - migrations/000001_create_examples.down.sql

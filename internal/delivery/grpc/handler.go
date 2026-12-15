@@ -1,16 +1,17 @@
-// Package handler is the gRPC inbound adapter. It validates requests, maps
-// them to dtos, delegates to the usecase, and maps results back to transport
-// types. The REST surface is the same handler reached through the grpc-gateway
-// (see RegisterREST).
-package handler
+// Package grpcdelivery is the gRPC inbound adapter, for service-to-service
+// RPCs and streaming only (public operations are REST, see delivery/http). It
+// validates requests, maps them to dtos, delegates to the usecase, and maps
+// results back to the protobuf contract. It shares the usecase, validator,
+// dto, and mapper packages with the REST adapter.
+package grpcdelivery
 
 import (
 	"context"
 
 	examplev1 "github.com/kurnhyalcantara/probopass/gen/go/probopass/example/v1"
 
-	"github.com/kurnhyalcantara/temtem/internal/handler/dto"
-	"github.com/kurnhyalcantara/temtem/internal/handler/mapper"
+	"github.com/kurnhyalcantara/temtem/internal/delivery/dto"
+	"github.com/kurnhyalcantara/temtem/internal/delivery/mapper"
 	"github.com/kurnhyalcantara/temtem/internal/usecase"
 	"github.com/kurnhyalcantara/temtem/internal/validator"
 )

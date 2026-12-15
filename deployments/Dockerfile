@@ -17,7 +17,7 @@ FROM gcr.io/distroless/static-debian12:nonroot
 
 COPY --from=builder /out/server /server
 
-# gRPC, HTTP gateway, ops (metrics/health)
+# gRPC (optional, service-to-service), REST, ops (metrics/health)
 EXPOSE 9090 8080 9100
 
 # The app reads ./config.yaml, i.e. /etc/temtem/config.yaml here. It is mounted

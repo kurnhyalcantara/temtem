@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
+	"net/http"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	// scaffold:example:start
@@ -21,6 +22,7 @@ import (
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	"github.com/kurnhyalcantara/kingler/pkg/httpapi"
 	"github.com/kurnhyalcantara/kingler/pkg/middleware"
 	_grpc "github.com/kurnhyalcantara/kingler/pkg/platform/grpc"
 	"github.com/kurnhyalcantara/kingler/pkg/platform/logger"
@@ -38,7 +40,8 @@ import (
 
 	"github.com/kurnhyalcantara/temtem/config"
 	// scaffold:example:start
-	"github.com/kurnhyalcantara/temtem/internal/handler"
+	grpcdelivery "github.com/kurnhyalcantara/temtem/internal/delivery/grpc"
+	httpdelivery "github.com/kurnhyalcantara/temtem/internal/delivery/http"
 	"github.com/kurnhyalcantara/temtem/internal/repository"
 	"github.com/kurnhyalcantara/temtem/internal/usecase"
 	"github.com/kurnhyalcantara/temtem/internal/validator"
@@ -56,11 +59,11 @@ type Container struct {
 	Telemetry *telemetry.Telemetry
 	// scaffold:telemetry:end
 
+	// HTTPHandler serves the public REST API.
+	HTTPHandler http.Handler
+	// GRPCServer and HealthServer are nil when server.grpc_port is 0.
 	GRPCServer   *grpclib.Server
 	HealthServer *health.Server
-	GatewayMux   *runtime.ServeMux
-
-	gatewayConn *grpclib.ClientConn
 }
 
 func Build(ctx context.Context, cfg config.Config) (*Container, error) {
@@ -110,8 +113,9 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 
 	// scaffold:example:start
 	baseValidator := _validator.New()
+	val := validator.New(baseValidator)
 
-	// Example feature: repository -> usecase -> handler.
+	// Example feature: repository -> usecase -> REST and gRPC delivery.
 	// scaffold:redis:start
 	exampleRepo := repository.NewRedisCache(
 		repository.NewPostgres(pg),
@@ -124,22 +128,7 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 	// scaffold> exampleRepo := repository.NewPostgres(pg)
 	// scaffold:redis:else:end
 	exampleUsecase := usecase.New(exampleRepo)
-	exampleHandler := handler.NewHandler(exampleUsecase, validator.New(baseValidator))
-	// scaffold:example:end
 
-	// Interceptor chain, outermost first.
-	grpcServer, healthServer := _grpc.NewServer(
-		middleware.RequestID(),
-		middleware.Recovery(log),
-		middleware.Logging(log),
-		middleware.AppError(),
-	)
-	// scaffold:example:start
-	examplev1.RegisterExampleServiceServer(grpcServer, exampleHandler)
-	// scaffold:example:end
-	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
-
-	// scaffold:example:start
 	errCatalog, err := repository.NewErrorCatalog(stdlib.OpenDBFromPool(pg), log)
 	if err != nil {
 		pg.Close()
@@ -148,29 +137,43 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 		// scaffold:redis:end
 		return nil, fmt.Errorf("container: %w", err)
 	}
-	gatewayMux := _grpc.NewGatewayMux(middleware.GatewayOptions(handler.ErrorPolicy(errCatalog))...)
+	rend := httpdelivery.Renderer(errCatalog)
 	// scaffold:example:end
 	// scaffold:example:else:start
-	// scaffold> gatewayMux := _grpc.NewGatewayMux(middleware.GatewayOptions()...)
+	// scaffold> rend := httpapi.Renderer{}
 	// scaffold:example:else:end
-	gatewayConn, err := _grpc.NewLoopbackClient(cfg.Server.GRPCPort)
-	if err != nil {
-		pg.Close()
-		// scaffold:redis:start
-		_ = rdb.Close()
-		// scaffold:redis:end
-		return nil, fmt.Errorf("container: %w", err)
-	}
+
+	// REST: the public API, on its own port with its own caller allowlist.
+	router := httpapi.NewRouter(httpapi.RouterConfig{
+		Renderer: rend,
+		Logger:   log,
+		Callers:  httpapi.CallerConfig{Allowed: cfg.Server.RESTCallers, Logger: log},
+		// scaffold:telemetry:start
+		Tracing: cfg.Telemetry.Enabled,
+		// scaffold:telemetry:end
+	})
 	// scaffold:example:start
-	if err := handler.RegisterREST(ctx, gatewayMux, gatewayConn); err != nil {
-		pg.Close()
-		// scaffold:redis:start
-		_ = rdb.Close()
-		// scaffold:redis:end
-		_ = gatewayConn.Close()
-		return nil, fmt.Errorf("container: %w", err)
-	}
+	httpdelivery.Register(router, httpdelivery.NewHandler(exampleUsecase, val), rend)
 	// scaffold:example:end
+
+	// gRPC: service-to-service RPCs and streaming only, and only when a port
+	// is configured. Interceptor chain, outermost first.
+	var (
+		grpcServer   *grpclib.Server
+		healthServer *health.Server
+	)
+	if cfg.Server.GRPCPort > 0 {
+		grpcServer, healthServer = _grpc.NewServer(
+			middleware.RequestID(),
+			middleware.Recovery(log),
+			middleware.Logging(log),
+			middleware.AppError(),
+		)
+		// scaffold:example:start
+		examplev1.RegisterExampleServiceServer(grpcServer, grpcdelivery.NewHandler(exampleUsecase, val))
+		// scaffold:example:end
+		healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+	}
 
 	return &Container{
 		Config:   &cfg,
@@ -182,10 +185,9 @@ func Build(ctx context.Context, cfg config.Config) (*Container, error) {
 		// scaffold:telemetry:start
 		Telemetry: tel,
 		// scaffold:telemetry:end
+		HTTPHandler:  router,
 		GRPCServer:   grpcServer,
 		HealthServer: healthServer,
-		GatewayMux:   gatewayMux,
-		gatewayConn:  gatewayConn,
 	}, nil
 }
 
@@ -203,11 +205,10 @@ func (c *Container) Ready(ctx context.Context) error {
 	return nil
 }
 
-// Close releases resources in reverse dependency order. The gRPC server
-// must already be stopped by the caller.
+// Close releases resources in reverse dependency order. The servers must
+// already be stopped by the caller.
 func (c *Container) Close(ctx context.Context) error {
 	errs := []error{
-		c.gatewayConn.Close(),
 		// scaffold:redis:start
 		c.Redis.Close(),
 		// scaffold:redis:end

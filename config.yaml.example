@@ -12,8 +12,13 @@ app:
   version: dev            # optional; reported in logs/telemetry
 
 server:
-  grpc_port: 9090
-  http_port: 8080
+  grpc_port: 9090         # service-to-service gRPC; 0 disables the gRPC server
+  http_port: 8080         # public REST API
+  # SPIFFE IDs allowed on the REST port (from X-Forwarded-Client-Cert); others
+  # get 403 ERR-ACCESS-001. Empty disables the check (local development only).
+  rest_callers: []
+  #  - spiffe://cluster.local/ns/corporate-portal/sa/bff
+  #  - spiffe://cluster.local/ns/gateway/sa/kong
   metrics_port: 9100
   shutdown_timeout: 15s
 

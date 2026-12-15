@@ -26,7 +26,7 @@ const configPath = "config.yaml"
 func newServeCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "serve",
-		Short: "Run the gRPC server, REST gateway, and ops server",
+		Short: "Run the REST server, the optional gRPC server, and the ops server",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg, err := config.Load(configPath)
@@ -49,14 +49,17 @@ func serve(ctx context.Context, cfg config.Config) error {
 
 	log := c.Logger
 
-	grpcListener, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.Server.GRPCPort))
-	if err != nil {
-		return fmt.Errorf("listen grpc: %w", err)
+	var grpcListener net.Listener
+	if c.GRPCServer != nil {
+		grpcListener, err = net.Listen("tcp", fmt.Sprintf(":%d", cfg.Server.GRPCPort))
+		if err != nil {
+			return fmt.Errorf("listen grpc: %w", err)
+		}
 	}
 
-	gatewayServer := &http.Server{
+	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Server.HTTPPort),
-		Handler:           c.GatewayMux,
+		Handler:           c.HTTPHandler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -67,13 +70,15 @@ func serve(ctx context.Context, cfg config.Config) error {
 	}
 
 	serveErr := make(chan error, 3)
+	if c.GRPCServer != nil {
+		go func() {
+			log.Info("grpc server listening", slog.Int("port", cfg.Server.GRPCPort))
+			serveErr <- c.GRPCServer.Serve(grpcListener)
+		}()
+	}
 	go func() {
-		log.Info("grpc server listening", slog.Int("port", cfg.Server.GRPCPort))
-		serveErr <- c.GRPCServer.Serve(grpcListener)
-	}()
-	go func() {
-		log.Info("http gateway listening", slog.Int("port", cfg.Server.HTTPPort))
-		if err := gatewayServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		log.Info("http server listening", slog.Int("port", cfg.Server.HTTPPort))
+		if err := httpServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 		}
 	}()
@@ -94,10 +99,14 @@ func serve(ctx context.Context, cfg config.Config) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout)
 	defer cancel()
 
-	c.HealthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
-	_ = gatewayServer.Shutdown(shutdownCtx)
+	if c.HealthServer != nil {
+		c.HealthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+	}
+	_ = httpServer.Shutdown(shutdownCtx)
 	_ = opsServer.Shutdown(shutdownCtx)
-	gracefulStop(c.GRPCServer.GracefulStop, shutdownCtx)
+	if c.GRPCServer != nil {
+		gracefulStop(c.GRPCServer.GracefulStop, shutdownCtx)
+	}
 
 	if err := c.Close(shutdownCtx); err != nil {
 		log.Warn("cleanup finished with errors", slog.String("error", err.Error()))
