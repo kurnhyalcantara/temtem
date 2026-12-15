@@ -1,5 +1,6 @@
-// Package mapper converts between transport types (the probopass contract),
-// handler dtos, and domain/usecase types. Mappers are pure functions;
+// Package mapper converts between transport types (the probopass contracts:
+// protobuf for gRPC in proto.go, OpenAPI for REST in rest.go), delivery dtos,
+// and domain/usecase types. Mappers are pure functions;
 // transport types must not leak past this package into usecases or the domain.
 package mapper
 
@@ -8,8 +9,8 @@ import (
 	examplev1 "github.com/kurnhyalcantara/probopass/gen/go/probopass/example/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/kurnhyalcantara/temtem/internal/delivery/dto"
 	"github.com/kurnhyalcantara/temtem/internal/domain"
-	"github.com/kurnhyalcantara/temtem/internal/handler/dto"
 	"github.com/kurnhyalcantara/temtem/internal/usecase"
 )
 

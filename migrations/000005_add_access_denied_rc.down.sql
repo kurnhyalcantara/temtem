@@ -1,0 +1,1 @@
+DELETE FROM rc_general WHERE rc = 'ERR-ACCESS-001';

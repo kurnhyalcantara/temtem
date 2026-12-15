@@ -38,8 +38,16 @@ type (
 	}
 
 	Server struct {
-		GRPCPort        int           `koanf:"grpc_port"`
-		HTTPPort        int           `koanf:"http_port"`
+		// GRPCPort serves service-to-service RPCs and streaming. 0 disables
+		// the gRPC server: it runs only once such an RPC has shipped.
+		GRPCPort int `koanf:"grpc_port"`
+		// HTTPPort serves the public REST API.
+		HTTPPort int `koanf:"http_port"`
+		// RESTCallers are the SPIFFE IDs allowed on the REST port (BFF, API
+		// Gateway, internal API Gateway), read from X-Forwarded-Client-Cert.
+		// Every other caller gets HTTP 403 ERR-ACCESS-001. Empty disables the
+		// check: only for local development without a mesh.
+		RESTCallers     []string      `koanf:"rest_callers"`
 		MetricsPort     int           `koanf:"metrics_port"`
 		ShutdownTimeout time.Duration `koanf:"shutdown_timeout"`
 	}
@@ -124,7 +132,7 @@ func (c Config) validate() error {
 	require(c.App.Name != "", "app.name")
 	require(c.App.Env != "", "app.env")
 
-	require(c.Server.GRPCPort > 0, "server.grpc_port")
+	require(c.Server.GRPCPort >= 0, "server.grpc_port")
 	require(c.Server.HTTPPort > 0, "server.http_port")
 	require(c.Server.MetricsPort > 0, "server.metrics_port")
 	require(c.Server.ShutdownTimeout > 0, "server.shutdown_timeout")

@@ -32,12 +32,14 @@ linters:
             - "**/internal/usecase/**"
           deny:
             - pkg: github.com/kurnhyalcantara/probopass/gen
-              desc: usecase must not depend on transport types; map in handler/mapper
+              desc: usecase must not depend on transport types; map in delivery/mapper
             - pkg: github.com/kurnhyalcantara/kingler/pkg/platform
               desc: usecase must not depend on infrastructure; define the port where it is consumed
-            - pkg: github.com/kurnhyalcantara/temtem/internal/handler
-              desc: usecase must not depend on the handler (delivery) layer
+            - pkg: github.com/kurnhyalcantara/temtem/internal/delivery
+              desc: usecase must not depend on the delivery layer
             - pkg: google.golang.org/grpc
+              desc: usecase must not depend on transport
+            - pkg: github.com/go-chi/chi
               desc: usecase must not depend on transport
             - pkg: github.com/jackc/pgx
               desc: usecase must not depend on database drivers

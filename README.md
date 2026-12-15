@@ -2,7 +2,8 @@
 
 Production-grade Go microservice template — the standard blueprint for new
 services. Layered Clean Architecture (organized by responsibility, not by
-feature), gRPC-first with grpc-gateway REST, PostgreSQL, Redis,
+feature), a public REST API on chi + OpenAPI (oapi-codegen strict server) with
+optional internal gRPC, PostgreSQL, Redis,
 OpenTelemetry + Prometheus, Docker, and GitHub Actions CI.
 
 The repository ships with one complete reference slice — `example`
@@ -18,8 +19,9 @@ pagination) — exercising every layer of the architecture. Read
   Postgres/Redis from the infernape platform (what `deployments/docker-compose.yml`
   joins), or your own local instances; `deployments/docker-compose.yml` itself
   only adds temtem as an upstream, it doesn't start Postgres/Redis
-- Proto contracts live in [`github.com/kurnhyalcantara/probopass`](https://github.com/kurnhyalcantara/probopass);
-  this service imports the generated Go stubs as a module dependency. `make
+- Contracts (OpenAPI for REST, protobuf for gRPC) live in
+  [`github.com/kurnhyalcantara/probopass`](https://github.com/kurnhyalcantara/probopass);
+  this service imports the generated Go code as a module dependency. `make
   proto-update` pulls the latest.
 
 
@@ -31,26 +33,29 @@ make migrate-up                      # embedded migrations, same config.yaml
 make run
 ```
 
-Smoke test over REST (gateway on :8080):
+Smoke test over REST (:8080). `server.rest_callers` is empty in the example
+config, so the caller check is off locally:
 
 ```sh
-# create → returns the example resource
-curl -s -X POST localhost:8080/v1/examples -d '{"name":"foo","description":"bar"}'
+# create → {"code":"00",…,"data":{"example":{…}}}
+curl -s -X POST localhost:8080/api/v1/examples -d '{"name":"foo","description":"bar"}'
 
 # read one
-curl -s localhost:8080/v1/examples/<id>
+curl -s localhost:8080/api/v1/examples/<id>
 
 # list (paginated)
-curl -s 'localhost:8080/v1/examples?page.page_size=20'
+curl -s 'localhost:8080/api/v1/examples?page_size=20'
 
 # update
-curl -s -X PATCH localhost:8080/v1/examples/<id> -d '{"name":"foo2","description":"baz"}'
+curl -s -X PATCH localhost:8080/api/v1/examples/<id> -d '{"name":"foo2","description":"baz"}'
 
-# delete
-curl -s -X DELETE localhost:8080/v1/examples/<id>
+# delete → "data": {}
+curl -s -X DELETE localhost:8080/api/v1/examples/<id>
 ```
 
-gRPC is on :9090 (reflection enabled — `grpcurl -plaintext localhost:9090 list`).
+gRPC (service-to-service and streaming only) is on :9090 when
+`server.grpc_port` is set (reflection enabled — `grpcurl -plaintext
+localhost:9090 list`); `grpc_port: 0` disables it.
 Ops endpoints on :9100: `/metrics`, `/healthz`, `/readyz`.
 
 ## Commands
@@ -61,7 +66,7 @@ Ops endpoints on :9100: `/metrics`, `/healthz`, `/readyz`.
 | `make test` | unit tests (race + coverage) |
 | `make test-integration` | integration tests (needs compose services + migrations) |
 | `make lint` | golangci-lint, including depguard architecture rules |
-| `make proto-update` | pull the latest generated stubs from the probopass contract repo |
+| `make proto-update` | pull the latest generated code from the probopass contract repo |
 | `make migrate-up` / `make migrate-down` | apply all / roll back one migration (`temtem migrate down N` for more) |
 | `make migrate-create NAME=...` | create the next empty up/down migration pair |
 | `make docker-build` | build the production image |
@@ -78,7 +83,7 @@ internal/
   usecase/        application logic (interface + impl; tests against a fake repo)
   repository/     outbound port (interface) + adapters (postgres.go, redis_cache.go)
   validator/      input validation → apperror.CodeInvalidArgument
-  handler/        gRPC server impl + REST gateway registration (+ dto, mapper)
+  delivery/       inbound adapters: http (REST strict server), grpc, dto, mapper
 container/        composition root (Build wires everything; Close tears it down)
 migrations/       SQL files, embedded into the binary (`embed.go`)
 deployments/      Dockerfile + docker-compose
@@ -86,7 +91,7 @@ test/integration/ integration tests (`-tags=integration`)
 docs/             architecture guidelines
 ```
 
-Proto contracts and their generated Go stubs live in the centralized
+OpenAPI and proto contracts and their generated Go code live in the centralized
 [`probopass`](https://github.com/kurnhyalcantara/probopass) repository and are
 consumed as a module dependency.
 

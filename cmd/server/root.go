@@ -26,7 +26,7 @@ func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "temtem",
 		Short:         "temtem service CLI",
-		Long:          "temtem is a gRPC-first microservice. The serve command runs the gRPC server, its REST gateway, and the ops server.",
+		Long:          "temtem is a microservice serving a public REST API (chi + OpenAPI) and, optionally, internal gRPC. The serve command runs the REST server, the gRPC server when configured, and the ops server.",
 		Version:       buildVersion,
 		SilenceUsage:  true,
 		SilenceErrors: true,

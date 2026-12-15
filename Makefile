@@ -33,8 +33,9 @@ vet:
 lint:
 	golangci-lint run ./...
 
-# Protos live in the centralized contract repo (github.com/kurnhyalcantara/probopass).
-# This pulls the latest generated stubs; edit the contracts in that repo, not here.
+# OpenAPI and proto contracts live in the centralized contract repo
+# (github.com/kurnhyalcantara/probopass). This pulls the latest generated code;
+# edit the contracts in that repo, not here.
 proto-update:
 	go get github.com/kurnhyalcantara/probopass@latest
 	go mod tidy
